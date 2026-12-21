@@ -110,16 +110,18 @@ const s = StyleSheet.create({
 
 type NavIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
-/** Barra inferior fija: la pestaña activa se resalta con una píldora suave. */
+/** Menú compacto y flotante: la pestaña activa se rellena de azul con el icono cobre. */
 export function NavBar<T2 extends string>({ items, active, onChange }: {
   items: readonly { id: T2; label: string; icon: NavIcon }[];
   active: T2;
   onChange: (id: T2) => void;
 }) {
   const insets = useSafeAreaInsets();
+  // Con barra de gestos (iPhone instalado) se aprovecha parte del margen para que no quede tan alto.
+  const bottom = Math.max(insets.bottom - 14, 10);
   return (
-    <View style={[nv.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View style={nv.row}>
+    <View style={[nv.wrap, { paddingBottom: bottom }]}>
+      <View style={nv.dock}>
         {items.map((t) => {
           const on = t.id === active;
           return (
@@ -128,11 +130,9 @@ export function NavBar<T2 extends string>({ items, active, onChange }: {
               onPress={() => onChange(t.id)}
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
-              style={({ pressed }) => [nv.item, pressed && { opacity: 0.6 }]}
+              style={({ pressed }) => [nv.item, on && nv.itemOn, pressed && { opacity: 0.7 }]}
             >
-              <View style={[nv.pill, on && nv.pillOn]}>
-                <MaterialCommunityIcons name={t.icon} size={23} color={on ? colors.copperDark : colors.muted} />
-              </View>
+              <MaterialCommunityIcons name={t.icon} size={20} color={on ? colors.copper : colors.muted} />
               <Text style={[nv.label, on && nv.labelOn]} numberOfLines={1}>{t.label}</Text>
             </Pressable>
           );
@@ -143,11 +143,21 @@ export function NavBar<T2 extends string>({ items, active, onChange }: {
 }
 
 const nv = StyleSheet.create({
-  bar: { backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.sand, paddingTop: 8 },
-  row: { flexDirection: 'row', width: '100%', maxWidth: 520, alignSelf: 'center' },
-  item: { flex: 1, alignItems: 'center', minHeight: 50 },
-  pill: { width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  pillOn: { backgroundColor: '#F5E8D6' },
-  label: { color: colors.muted, fontSize: 11, fontWeight: '600', marginTop: 4 },
-  labelOn: { color: colors.navy, fontWeight: '800' },
+  wrap: { backgroundColor: colors.cream, paddingHorizontal: 16, paddingTop: 6 },
+  dock: {
+    flexDirection: 'row',
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    padding: 5,
+    borderRadius: 22,
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: colors.sand,
+    ...shadow,
+  },
+  item: { flex: 1, height: 44, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  itemOn: { backgroundColor: colors.navy },
+  label: { color: colors.muted, fontSize: 10, fontWeight: '700', marginTop: 1 },
+  labelOn: { color: '#fff' },
 });
