@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
 import { colors, radius, shadow } from '../theme';
-import { Button, Card, Field, FadeIn, FloatingNav } from '../ui';
+import { Button, Card, Field, FadeIn, NavBar } from '../ui';
 import { allHours, Appointment, Config, dayNames, formatHour, money, monthNames, nextDays, prettyDate, serviceImage, stampInfo, toDateStr, waLink } from '../data';
 
 type Tab = 'agenda' | 'clientes' | 'promos' | 'ajustes';
@@ -443,7 +443,7 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
         )}
       </ScrollView>
 
-      <FloatingNav items={NAV} active={tab} onChange={setTab} bottom={18} />
+      <NavBar items={NAV} active={tab} onChange={setTab} />
     </View>
   );
 }

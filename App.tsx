@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
 import { StoreProvider, useStore } from './src/store';
@@ -12,7 +12,7 @@ import Book from './src/screens/Book';
 import Mine from './src/screens/Mine';
 import Promos from './src/screens/Promos';
 import Admin from './src/screens/Admin';
-import { FloatingNav } from './src/ui';
+import { NavBar } from './src/ui';
 
 if (Platform.OS !== 'web') Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -59,7 +59,6 @@ function Shell() {
     setPreService(service);
     setTabRaw(t);
   };
-  const insets = useSafeAreaInsets();
   const curtain = useRef(new Animated.Value(1)).current; // 1 = bienvenida visible
 
   const enter = (target: string = 'home') => {
@@ -87,7 +86,7 @@ function Shell() {
         </Screen>
       </View>
       {tab !== 'admin' && (
-        <FloatingNav items={tabs} active={tab as (typeof tabs)[number]['id']} onChange={(id) => setTab(id)} bottom={Math.max(insets.bottom, 10)} />
+        <NavBar items={tabs} active={tab as (typeof tabs)[number]['id']} onChange={(id) => setTab(id)} />
       )}
 
       {welcome && (
