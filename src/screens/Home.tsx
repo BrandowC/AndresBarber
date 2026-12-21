@@ -66,7 +66,10 @@ export default function Home({ go, onBack }: { go: (t: string, service?: string)
           </View>
           <LinearGradient colors={['rgba(15,36,56,0.15)', 'rgba(15,36,56,0.35)', 'rgba(15,36,56,0.92)']} locations={[0, 0.5, 1]} style={[StyleSheet.absoluteFill, s.heroImg]} />
           <FadeIn delay={100}>
-            <Text style={s.name}>{config.shopName}</Text>
+            {/* Tocar el título devuelve a la bienvenida */}
+            <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver a la bienvenida">
+              <Text style={s.name}>{config.shopName}</Text>
+            </Pressable>
             <Text style={s.tag}>{config.tagline}</Text>
           </FadeIn>
         </View>
@@ -119,11 +122,6 @@ export default function Home({ go, onBack }: { go: (t: string, service?: string)
         </View>
       </ScrollView>
 
-      {/* Volver a la bienvenida */}
-      <Pressable onPress={onBack} hitSlop={10} style={s.back}>
-        <MaterialCommunityIcons name="chevron-left" size={28} color="#fff" />
-      </Pressable>
-
       {/* Foto en grande, con X para cerrar */}
       <Modal visible={open !== null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(null)}>
         <Pressable style={s.modal} onPress={() => setOpen(null)}>
@@ -142,7 +140,6 @@ const s = StyleSheet.create({
   heroImg: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   name: { color: '#fff', fontSize: 32, fontWeight: '900', textAlign: 'center' },
   tag: { color: colors.sand, marginTop: 6, textAlign: 'center' },
-  back: { position: 'absolute', top: 52, left: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(15,36,56,0.55)', alignItems: 'center', justifyContent: 'center' },
   hours: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.md, padding: 16, ...shadow },
   hoursIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
   hoursTitle: { fontSize: 13, color: colors.muted, fontWeight: '700' },

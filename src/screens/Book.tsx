@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../alert';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
@@ -24,6 +25,7 @@ function Step({ children }: { children: React.ReactNode }) {
 
 export default function Book({ go, initialService }: { go: (t: string) => void; initialService?: string }) {
   const { config, me, setMe, api } = useStore();
+  const insets = useSafeAreaInsets();
   const days = nextDays(14);
   const [step, setStep] = useState(0);
   const [serviceId, setServiceId] = useState(initialService && config.services.some((x) => x.id === initialService) ? initialService : '');
@@ -101,7 +103,7 @@ export default function Book({ go, initialService }: { go: (t: string) => void; 
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={s.head}>
+      <View style={[s.head, { paddingTop: insets.top + 14 }]}>
         <Text style={s.headTitle}>Agenda tu cita</Text>
         <Text style={s.headSub}>
           Paso {step + 1} de {STEPS.length} · {STEPS[step]}
@@ -263,7 +265,7 @@ function Success({ appt, onNew, go }: { appt: Appointment; onNew: () => void; go
 }
 
 const s = StyleSheet.create({
-  head: { paddingTop: 56, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: colors.paper, ...shadow },
+  head: { paddingHorizontal: 16, paddingBottom: 12, backgroundColor: colors.paper, ...shadow },
   headTitle: { fontSize: 24, fontWeight: '900', color: colors.navy },
   headSub: { color: colors.muted, marginTop: 2, marginBottom: 10 },
   barBg: { height: 6, backgroundColor: colors.sand, borderRadius: 3, overflow: 'hidden' },

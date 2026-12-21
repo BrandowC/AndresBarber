@@ -1,11 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useVideoPlayer, VideoView } from 'expo-video';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
 import { colors, radius } from '../theme';
-import { WELCOME_VIDEO } from '../data';
+import BgVideo from '../BgVideo';
 
 export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onAdmin: () => void }) {
   const { config } = useStore();
@@ -19,13 +18,6 @@ export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onA
       onAdmin();
     }
   };
-  const player = useVideoPlayer(WELCOME_VIDEO, (p) => {
-    p.loop = true;
-    p.muted = true;
-    p.play();
-  });
-
-  const videoIn = useRef(new Animated.Value(0)).current;
   const title = useRef(new Animated.Value(0)).current;
   const sub = useRef(new Animated.Value(0)).current;
   const btn = useRef(new Animated.Value(0)).current;
@@ -50,15 +42,7 @@ export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onA
 
   return (
     <View style={s.root}>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: videoIn }]}>
-        <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          nativeControls={false}
-          onFirstFrameRender={() => Animated.timing(videoIn, { toValue: 1, duration: 700, useNativeDriver: true }).start()}
-        />
-      </Animated.View>
+      <BgVideo />
       <LinearGradient
         colors={['rgba(15,36,56,0.55)', 'rgba(15,36,56,0.35)', 'rgba(15,36,56,0.92)']}
         style={StyleSheet.absoluteFill}
@@ -85,7 +69,7 @@ export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onA
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.navyDeep },
+  root: { flex: 1, overflow: 'hidden', backgroundColor: colors.navyDeep },
   content: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 26, paddingBottom: 64 },
   logo: { marginBottom: 22 },
   kicker: { color: colors.copper, letterSpacing: 5, fontWeight: '700', fontSize: 13 },

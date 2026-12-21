@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../store';
@@ -9,6 +10,7 @@ import { cleanPhone, stampInfo, waLink } from '../data';
 
 export default function Promos() {
   const { config, me, api } = useStore();
+  const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState(me.phone);
   const [visits, setVisits] = useState(0);
   const n = config.stampsNeeded;
@@ -26,7 +28,7 @@ export default function Promos() {
   }, [key, valid]);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 56, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
       <Title>Promos</Title>
       <Sub>Sin cuentas ni registros: tu número de WhatsApp es tu tarjeta.</Sub>
 

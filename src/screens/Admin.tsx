@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, ImageSourcePropType, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../alert';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -30,6 +31,7 @@ export default function Admin({ exit }: { exit: () => void }) {
 
 function Login({ exit, onOk, mode }: { exit: () => void; onOk: () => void; mode: 'local' | 'supabase' }) {
   const { api } = useStore();
+  const insets = useSafeAreaInsets();
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,7 +46,7 @@ function Login({ exit, onOk, mode }: { exit: () => void; onOk: () => void; mode:
     setBusy(false);
   };
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 70 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: insets.top + 28 }} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', marginBottom: 18 }}>
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
           <MaterialCommunityIcons name="shield-lock-outline" size={32} color={colors.copper} />
@@ -78,6 +80,7 @@ const NAV: { id: Tab; label: string; icon: IconName }[] = [
 
 function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
   const { config, reloadConfig, api } = useStore();
+  const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('agenda');
   const [all, setAll] = useState<Appointment[]>([]);
   const [blocks, setBlocks] = useState<{ date: string; hour: number }[]>([]);
@@ -187,7 +190,7 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
-      <LinearGradient colors={[colors.navyDeep, colors.navy, colors.petrol]} style={s.header}>
+      <LinearGradient colors={[colors.navyDeep, colors.navy, colors.petrol]} style={[s.header, { paddingTop: insets.top + 14 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1 }}>
             <Text style={s.hTitle}>{NAV.find((x) => x.id === tab)?.label}</Text>
@@ -537,7 +540,7 @@ function ApptCard({ a, service, price, image, next, onDone, onCancel, onWhats }:
 }
 
 const s = StyleSheet.create({
-  header: { paddingTop: 54, paddingHorizontal: 16, paddingBottom: 16, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
+  header: { paddingHorizontal: 16, paddingBottom: 16, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   hTitle: { color: '#fff', fontSize: 26, fontWeight: '900' },
   hSub: { color: colors.sand, marginTop: 2, fontSize: 13 },
   hBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../alert';
 import { useStore } from '../store';
 import { colors } from '../theme';
@@ -8,6 +9,7 @@ import { Button, Card, FadeIn, Field, Sub, Title } from '../ui';
 
 export default function Mine({ go }: { go: (t: string) => void }) {
   const { config, me, setMe, api } = useStore();
+  const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState(me.phone);
   const [list, setList] = useState<Appointment[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export default function Mine({ go }: { go: (t: string) => void }) {
   const shown = (list || []).filter((a) => a.hour !== null);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 56, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
       <Title>Mis citas</Title>
       <Sub>No necesitas cuenta: busca con el WhatsApp con el que agendaste, desde cualquier teléfono.</Sub>
 
