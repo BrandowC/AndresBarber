@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="1024" height="1024">
+  <!-- hombros y cuello -->
+  <path d="M105 470 C105 405 160 385 222 372 L278 372 C340 385 395 405 395 470 Z" fill="#000"/>
+  <path d="M222 330 L222 378 Q250 398 278 378 L278 330 Z" fill="#fff" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
+  <!-- orejas -->
+  <ellipse cx="170" cy="245" rx="14" ry="24" fill="#fff" stroke="#000" stroke-width="9"/>
+  <ellipse cx="330" cy="245" rx="14" ry="24" fill="#fff" stroke="#000" stroke-width="9"/>
+  <!-- cara -->
+  <path d="M178 120 L178 210 C178 300 208 356 250 356 C292 356 322 300 322 210 L322 120 Z" fill="#fff" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
+  <!-- cejas, ojos -->
+  <path d="M205 232 Q222 222 240 230 M260 230 Q278 222 295 232" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round"/>
+  <ellipse cx="222" cy="252" rx="7" ry="9" fill="#000"/>
+  <ellipse cx="278" cy="252" rx="7" ry="9" fill="#000"/>
+  <!-- bigote -->
+  <path d="M250 305 C238 292 214 290 197 301 C187 309 185 319 195 322 C208 314 228 312 250 318 C272 312 292 314 305 322 C315 319 313 309 303 301 C286 290 262 292 250 305Z" fill="#000"/>
+  <!-- corte (peinado con tupé) -->
+  <path d="M166 226 C142 128 190 70 262 74 C334 78 366 140 334 226 C332 190 326 172 308 152 C276 172 222 176 192 152 C176 172 170 196 166 226Z" fill="#000"/>
+  <path d="M222 100 C240 88 270 86 292 96" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".5"/>
+</svg>

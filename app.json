@@ -1,13 +1,18 @@
 {
   "expo": {
-    "name": "andres-barber-shop",
+    "name": "Andres Barber Shop",
     "slug": "andres-barber-shop",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.andresbarbershop.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Andrés Barber"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -16,10 +21,37 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.andresbarbershop.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Andrés Barber Shop",
+      "shortName": "Andrés Barber",
+      "backgroundColor": "#16324F",
+      "themeColor": "#16324F"
+    },
+    "plugins": [
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#16324F",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220
+        }
+      ],
+      "expo-notifications",
+      "expo-font"
+    ],
+    "description": "Agenda tu cita en Andrés Barber Shop, mira nuestros cortes y lleva tu tarjeta de sellos.",
+    "scheme": "andresbarber",
+    "extra": {
+      "eas": {
+        "projectId": "8f3ae1d1-fbf8-4f38-b394-8bd23f9d27f4"
+      }
     }
   }
 }

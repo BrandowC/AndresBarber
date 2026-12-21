@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="1024" height="1024">
+  <!-- corte con tupé -->
+  <path d="M120 215 C98 120 150 58 252 58 C354 58 408 124 380 215 C376 188 370 170 352 150 C312 174 196 178 148 150 C130 172 124 192 120 215Z" fill="#000"/>
+  <path d="M190 92 C214 76 262 72 296 84" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".45"/>
+  <!-- gafas -->
+  <g fill="none" stroke="#000" stroke-linejoin="round">
+    <path d="M118 244 Q118 232 130 232 L228 232 Q240 232 240 244 L240 262 Q240 292 208 292 L150 292 Q118 292 118 262Z" stroke-width="11"/>
+    <path d="M260 244 Q260 232 272 232 L370 232 Q382 232 382 244 L382 262 Q382 292 350 292 L292 292 Q260 292 260 262Z" stroke-width="11"/>
+    <path d="M240 246 Q250 238 260 246" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <path d="M112 226 L240 226 L240 242 L112 242Z M260 226 L388 226 L388 242 L260 242Z" fill="#000"/>
+  <!-- bigote -->
+  <path d="M250 352 C232 334 198 332 172 348 C154 360 150 376 164 382 C184 370 216 368 250 376 C284 368 316 370 336 382 C350 376 346 360 328 348 C302 332 268 334 250 352Z" fill="#000"/>
+</svg>

@@ -39,3 +39,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# llaves y archivos privados (no subir)
+.env
+.env.*
+!.env.example
+eas.json
+tienda-apple/
+supabase/schema-con-revisor.sql
