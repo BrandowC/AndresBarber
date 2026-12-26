@@ -18,6 +18,8 @@
     <style id="expo-reset">
       html, body { height: 100%; background: #F6EFE4; }
       body { overflow: hidden; }
+      /* iPhone: nunca mostrar el botón ▶ encima del video de fondo. */
+      video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
       #root { display: flex; height: 100%; flex: 1; overflow: hidden; }
       /* Instalada en el celular: ocupar toda la pantalla, sin franja debajo del menú. */
       @media (display-mode: standalone) { html, body, #root { height: 100vh; height: 100dvh; } }
