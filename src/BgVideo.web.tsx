@@ -3,10 +3,10 @@ import React, { useEffect, useRef, useState } from 'react';
 const fill: React.CSSProperties = { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' };
 
 /**
- * Fondo animado de la bienvenida en la web.
+ * Video de fondo de la bienvenida en la web, con su calidad original.
  * - La foto se ve de inmediato; el video solo se muestra cuando ya está corriendo (nunca se ve el botón ▶).
- * - Si el celular bloquea el video (ahorro de batería del iPhone), se usa la versión animada en imagen,
- *   que sí se mueve sola.
+ * - Si el iPhone bloquea el video (ahorro de batería), Safari reproduce el mismo archivo dentro de una
+ *   imagen: se mueve solo, igual de nítido. Si el navegador no lo admite, queda la foto.
  */
 export default function BgVideo() {
   const ref = useRef<HTMLVideoElement>(null);
@@ -33,10 +33,11 @@ export default function BgVideo() {
 
   return (
     <>
-      <img src={blocked ? '/media/welcome-anim.webp' : '/media/welcome.jpg'} alt="" style={fill} />
+      <img src="/media/welcome-hd.jpg" alt="" style={fill} />
+      {blocked && !playing && <img src="/media/welcome-hd.mp4" alt="" onError={() => setBlocked(false)} style={fill} />}
       <video
         ref={ref}
-        src="/media/welcome.mp4"
+        src="/media/welcome-hd.mp4"
         autoPlay
         muted
         loop
