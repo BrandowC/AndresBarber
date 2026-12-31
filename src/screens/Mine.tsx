@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../alert';
 import { useStore } from '../store';
 import { colors } from '../theme';
-import { Appointment, cleanPhone, formatHour, money, prettyDate, waLink } from '../data';
+import { Appointment, cleanPhone, formatHour, money, prettyDate, waLink, BUSINESS_WHATSAPP } from '../data';
 import { Button, Card, FadeIn, Field, Sub, Title } from '../ui';
 
 export default function Mine({ go }: { go: (t: string) => void }) {
@@ -92,7 +92,7 @@ export default function Mine({ go }: { go: (t: string) => void }) {
                     label="WhatsApp"
                     kind="success"
                     style={{ flex: 1 }}
-                    onPress={() => Linking.openURL(waLink(config.whatsapp, `Hola, soy ${a.name}. Consulta sobre mi cita del ${prettyDate(a.date)} a las ${formatHour(a.hour ?? 0)}.`))}
+                    onPress={() => Linking.openURL(waLink(BUSINESS_WHATSAPP, `👋 Hola, soy ${a.name}. Tengo una consulta sobre mi cita 💈\n📅 ${prettyDate(a.date)}\n⏰ ${formatHour(a.hour ?? 0)}`))}
                   />
                 </View>
               )}

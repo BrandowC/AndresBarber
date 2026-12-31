@@ -19,21 +19,20 @@ export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onA
     }
   };
   const title = useRef(new Animated.Value(0)).current;
-  const sub = useRef(new Animated.Value(0)).current;
   const btn = useRef(new Animated.Value(0)).current;
   const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const t = (v: Animated.Value, delay: number) =>
       Animated.timing(v, { toValue: 1, duration: 700, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-    Animated.parallel([t(title, 300), t(sub, 700), t(btn, 1100)]).start();
+    Animated.parallel([t(title, 300), t(btn, 900)]).start();
     Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 1100, useNativeDriver: true }),
         Animated.timing(pulse, { toValue: 0, duration: 1100, useNativeDriver: true }),
       ])
     ).start();
-  }, [title, sub, btn, pulse]);
+  }, [title, btn, pulse]);
 
   const rise = (v: Animated.Value) => ({
     opacity: v,
@@ -53,7 +52,6 @@ export default function Welcome({ onEnter, onAdmin }: { onEnter: () => void; onA
         <Pressable onPress={tapTitle}>
           <Animated.Text style={[s.name, rise(title)]}>{config.shopName}</Animated.Text>
         </Pressable>
-        <Animated.Text style={[s.tag, rise(sub)]}>{config.tagline}</Animated.Text>
 
         <Animated.View style={[{ alignSelf: 'stretch', marginTop: 34 }, rise(btn)]}>
           <Animated.View style={{ transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }}>
@@ -74,7 +72,6 @@ const s = StyleSheet.create({
   logo: { marginBottom: 22 },
   kicker: { color: colors.copper, letterSpacing: 5, fontWeight: '700', fontSize: 13 },
   name: { color: '#fff', fontSize: 38, fontWeight: '900', textAlign: 'center', marginTop: 6, lineHeight: 44 },
-  tag: { color: colors.sand, textAlign: 'center', marginTop: 10, fontSize: 15 },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',

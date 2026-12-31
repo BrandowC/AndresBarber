@@ -30,6 +30,11 @@ export interface Backend {
   addStamp(name: string, phone: string): Promise<void>;
   /** Marca u quita la disponibilidad de varias horas de un día. */
   setBlocked(date: string, hours: number[], blocked: boolean): Promise<void>;
+  /** Borra un cliente: todas sus citas y sellos. */
+  deleteClient(phone: string): Promise<void>;
+  /** Celular del barbero que recibe avisos. */
+  savePush(sub: { endpoint: string }): Promise<void>;
+  removePush(endpoint: string): Promise<void>;
 }
 
 const withDefaults = (c: Partial<Config> | null | undefined): Config => ({ ...defaultConfig, ...(c || {}) });
@@ -65,6 +70,12 @@ const localBackend: Backend = {
     const rest = db.blocks.filter((b) => !(b.date === date && hours.includes(b.hour)));
     await writeLocal({ ...db, blocks: blocked ? [...rest, ...hours.map((hour) => ({ date, hour }))] : rest });
   },
+  deleteClient: async (phone) => {
+    const db = await readLocal();
+    await writeLocal({ ...db, appts: db.appts.filter((a) => a.phone !== phone) });
+  },
+  savePush: async () => {},
+  removePush: async () => {},
   book: async (a) => {
     const db = await readLocal();
     const taken = [
@@ -185,6 +196,9 @@ function makeSupabase(): Backend {
       return ((data as Row[]) || []).map(fromRow);
     },
     setStatus: async (id, status) => fail((await sb.from('appointments').update({ status }).eq('id', id)).error),
+    deleteClient: async (phone) => fail((await sb.from('appointments').delete().eq('phone', phone)).error),
+    savePush: async (s) => fail((await sb.from('push_subs').upsert({ endpoint: s.endpoint, subscription: s })).error),
+    removePush: async (endpoint) => fail((await sb.from('push_subs').delete().eq('endpoint', endpoint)).error),
     addStamp: async (name, phone) =>
       fail((await sb.from('appointments').insert({ name, phone, service_id: 's1', date: toDateStr(new Date()), hour: null, status: 'done' })).error),
   };

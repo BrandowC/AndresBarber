@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
@@ -12,44 +12,55 @@ const ITEM_H = 190;
 const GAP = 10;
 const STEP = ITEM_W + GAP;
 
-/** Cinta de fotos que se mueve sola. No se desliza con el dedo: se toca una foto para verla grande. */
+/** Cinta de fotos: avanza sola y se puede deslizar con el dedo hacia cualquier lado. */
 function Marquee({ paused, onOpen }: { paused: boolean; onOpen: (i: number) => void }) {
   const total = GALLERY.length * STEP;
-  const x = useRef(new Animated.Value(0)).current;
-  const cur = useRef(0);
+  const ref = useRef<ScrollViewInstance>(null);
+  const pos = useRef(total); // empieza en la copia del medio para poder deslizar hacia ambos lados
+  const hold = useRef(0); // no avanza sola hasta esta hora (mientras la persona desliza)
+  const wait = () => {
+    hold.current = Date.now() + 2500;
+  };
 
   useEffect(() => {
     if (paused) return;
-    let alive = true;
-    const run = () => {
-      const remaining = total + cur.current; // cur va de 0 a -total
-      Animated.timing(x, { toValue: -total, duration: (remaining / 40) * 1000, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => {
-        if (finished && alive) {
-          x.setValue(0);
-          cur.current = 0;
-          run();
-        }
-      });
-    };
-    run();
-    return () => {
-      alive = false;
-      x.stopAnimation((v) => {
-        cur.current = v;
-      });
-    };
-  }, [paused, total, x]);
+    const timer = setInterval(() => {
+      if (Date.now() < hold.current) return;
+      let next = pos.current + 1.2;
+      if (next >= total * 2 || next < total / 2) next = total + (((next % total) + total) % total);
+      pos.current = next;
+      ref.current?.scrollTo({ x: next, animated: false });
+    }, 30);
+    return () => clearInterval(timer);
+  }, [paused, total]);
 
   return (
-    <View style={{ height: ITEM_H, overflow: 'hidden' }}>
-      <Animated.View style={{ flexDirection: 'row', width: total * 2, marginLeft: 16, transform: [{ translateX: x }] }}>
-        {[...GALLERY, ...GALLERY].map((g, i) => (
-          <Pressable key={i} onPress={() => onOpen(i % GALLERY.length)} style={{ marginRight: GAP }}>
-            <Image source={g.thumb} style={{ width: ITEM_W, height: ITEM_H, borderRadius: radius.md, backgroundColor: colors.sand }} />
-          </Pressable>
-        ))}
-      </Animated.View>
-    </View>
+    <ScrollView
+      ref={ref}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ height: ITEM_H, flexGrow: 0 }}
+      contentOffset={{ x: total, y: 0 }}
+      onLayout={() => ref.current?.scrollTo({ x: pos.current, animated: false })}
+      onTouchStart={wait}
+      onTouchMove={wait}
+      onTouchEnd={wait}
+      onScroll={(e) => {
+        // Si el movimiento lo hizo la persona (no el avance solo), se recuerda dónde quedó.
+        const x = e.nativeEvent.contentOffset.x;
+        if (Math.abs(x - pos.current) > 4) {
+          pos.current = x;
+          wait();
+        }
+      }}
+      scrollEventThrottle={16}
+    >
+      {[...GALLERY, ...GALLERY, ...GALLERY].map((g, i) => (
+        <Pressable key={i} onPress={() => onOpen(i % GALLERY.length)} style={{ marginRight: GAP }}>
+          <Image source={g.thumb} style={{ width: ITEM_W, height: ITEM_H, borderRadius: radius.md, backgroundColor: colors.sand }} />
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -70,7 +81,6 @@ export default function Home({ go, onBack }: { go: (t: string, service?: string)
             <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Volver a la bienvenida">
               <Text style={s.name}>{config.shopName}</Text>
             </Pressable>
-            <Text style={s.tag}>{config.tagline}</Text>
           </FadeIn>
         </View>
 
@@ -139,7 +149,6 @@ const s = StyleSheet.create({
   hero: { overflow: 'hidden', minHeight: 270, paddingTop: 110, paddingBottom: 34, paddingHorizontal: 22, justifyContent: 'flex-end', alignItems: 'center', backgroundColor: colors.navy, borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   heroImg: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },
   name: { color: '#fff', fontSize: 32, fontWeight: '900', textAlign: 'center' },
-  tag: { color: colors.sand, marginTop: 6, textAlign: 'center' },
   hours: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.md, padding: 16, ...shadow },
   hoursIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
   hoursTitle: { fontSize: 13, color: colors.muted, fontWeight: '700' },

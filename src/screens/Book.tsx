@@ -6,7 +6,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
 import { colors, radius, shadow } from '../theme';
 import { Button, Field } from '../ui';
-import { allHours, cleanPhone, dayNames, formatHour, money, monthNames, nextDays, prettyDate, serviceImage, slotState, toDateStr, waLink, Appointment } from '../data';
+import { allHours, cleanPhone, dayNames, formatHour, money, monthNames, nextDays, prettyDate, serviceImage, slotState, toDateStr, waLink, Appointment, BUSINESS_WHATSAPP } from '../data';
 import { scheduleReminder } from '../reminders';
 
 const STEPS = ['Servicio', 'Día', 'Hora', 'Tus datos', 'Confirmar'];
@@ -242,7 +242,7 @@ function Success({ appt, onNew, go }: { appt: Appointment; onNew: () => void; go
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }).start();
   }, [pop]);
-  const msg = `Hola ${config.shopName}, soy ${appt.name}. Agendé ${sv?.name} el ${prettyDate(appt.date)} a las ${formatHour(appt.hour ?? 0)}.`;
+  const msg = `👋 Hola ${config.shopName}, soy ${appt.name}.\n✂️ Agendé ${sv?.name}\n📅 ${prettyDate(appt.date)}\n⏰ ${formatHour(appt.hour ?? 0)}\n💈 ¡Nos vemos!`;
   return (
     <View style={{ flex: 1, padding: 24, justifyContent: 'center', alignItems: 'center' }}>
       <Animated.View style={{ transform: [{ scale: pop }], opacity: pop }}>
@@ -256,7 +256,7 @@ function Success({ appt, onNew, go }: { appt: Appointment; onNew: () => void; go
       </Text>
       <Text style={{ color: colors.muted, marginTop: 2 }}>Te avisamos 1 hora antes.</Text>
       <View style={{ alignSelf: 'stretch', marginTop: 30 }}>
-        <Button label="Avisar por WhatsApp" kind="success" onPress={() => Linking.openURL(waLink(config.whatsapp, msg))} style={{ marginBottom: 10 }} />
+        <Button label="Avisar por WhatsApp" kind="success" onPress={() => Linking.openURL(waLink(BUSINESS_WHATSAPP, msg))} style={{ marginBottom: 10 }} />
         <Button label="Ver mis citas" kind="ghost" onPress={() => go('mine')} style={{ marginBottom: 10 }} />
         <Button label="Agendar otra" kind="ghost" onPress={onNew} />
       </View>

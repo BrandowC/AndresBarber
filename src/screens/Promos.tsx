@@ -6,7 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../store';
 import { colors, radius } from '../theme';
 import { Button, Card, FadeIn, Field, Sub, Title } from '../ui';
-import { cleanPhone, stampInfo, waLink } from '../data';
+import { cleanPhone, stampInfo, waLink, BUSINESS_WHATSAPP, showPhone } from '../data';
 
 export default function Promos() {
   const { config, me, api } = useStore();
@@ -59,7 +59,7 @@ export default function Promos() {
           <Button
             label="Pedir mi corte gratis por WhatsApp"
             kind="success"
-            onPress={() => Linking.openURL(waLink(config.whatsapp, `Hola ${config.shopName}, completé mis ${n} cortes y quiero usar mi corte gratis. Mi número: +${key}`))}
+            onPress={() => Linking.openURL(waLink(BUSINESS_WHATSAPP, `🎉 Hola ${config.shopName}, completé mis ${n} cortes ✂️ y quiero usar mi corte gratis 🎁\n📱 Mi número: ${showPhone(key)}`))}
           />
         )}
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: free ? 10 : 0 }}>
@@ -75,9 +75,10 @@ export default function Promos() {
             <Text style={{ fontSize: 17, fontWeight: '800', color: colors.navy, marginTop: 2 }}>{p.title}</Text>
             <Text style={{ color: colors.muted, marginTop: 4, marginBottom: 12 }}>{p.desc}</Text>
             <Button
-              label="Quiero esta promo por WhatsApp"
+              label="La quiero"
               kind="ghost"
-              onPress={() => Linking.openURL(waLink(config.whatsapp, `Hola ${config.shopName}, quiero la promo "${p.title}".`))}
+              style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 18 }}
+              onPress={() => Linking.openURL(waLink(BUSINESS_WHATSAPP, `🔥 Hola ${config.shopName}, quiero la promo "${p.title}" 💈✂️`))}
             />
           </Card>
         </FadeIn>

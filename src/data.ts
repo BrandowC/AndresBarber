@@ -3,12 +3,13 @@ import type { ImageSourcePropType } from 'react-native';
 export const OPEN_HOUR = 14; // 2:00 p. m.
 export const LAST_HOUR = 21; // último turno: 9:00 p. m. (dura 1 hora)
 
+/** WhatsApp del negocio (fijo). */
+export const BUSINESS_WHATSAPP = '573123032143';
+
 export type Service = { id: string; name: string; price: number; image?: string };
 export type Promo = { id: string; tag: string; title: string; desc: string };
 export type Config = {
   shopName: string;
-  tagline: string;
-  whatsapp: string; // con indicativo, sin +, ej: 573001234567
   services: Service[];
   promos: Promo[];
   stampsNeeded: number; // cortes pagados para que el siguiente sea gratis
@@ -53,8 +54,6 @@ export const serviceImage = (sv: Service): ImageSourcePropType | undefined =>
 
 export const defaultConfig: Config = {
   shopName: 'Andrés Barber Shop',
-  tagline: 'Estilo, precisión y tradición en cada corte',
-  whatsapp: '573043800967',
   services: [
     { id: 's1', name: 'Corte clásico', price: 18000 },
     { id: 's2', name: 'Corte + barba', price: 28000 },
@@ -123,8 +122,12 @@ export function cleanPhone(p: string) {
 }
 
 export function waLink(phone: string, text: string) {
-  return `https://wa.me/${cleanPhone(phone)}?text=${encodeURIComponent(text)}`;
+  // api.whatsapp.com conserva los emojis (wa.me a veces los daña).
+  return `https://api.whatsapp.com/send?phone=${cleanPhone(phone)}&text=${encodeURIComponent(text)}`;
 }
+
+/** El número como se lee en Colombia, sin el 57. */
+export const showPhone = (p: string) => (p.length === 12 && p.startsWith('57') ? p.slice(2) : p);
 
 /** Fidelidad sin registro: n cortes pagados y el siguiente (n+1) es gratis. */
 export function stampInfo(visits: number, n: number) {

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, ImageSourcePropType, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Image, ImageSourcePropType, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Alert } from '../alert';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,9 +7,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useStore } from '../store';
 import { colors, radius, shadow } from '../theme';
 import { Button, Card, Field, FadeIn, NavBar } from '../ui';
-import { allHours, Appointment, Config, dayNames, formatHour, money, monthNames, nextDays, prettyDate, serviceImage, stampInfo, toDateStr, waLink } from '../data';
+import { allHours, Appointment, Config, dayNames, formatHour, money, monthNames, nextDays, prettyDate, serviceImage, stampInfo, toDateStr, waLink, showPhone } from '../data';
+import { disablePush, enablePush, hasPush, pushSupported } from '../push';
 
-type Tab = 'agenda' | 'clientes' | 'promos' | 'ajustes';
+type Tab = 'agenda' | 'clientes' | 'servicios' | 'promos' | 'ajustes';
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export default function Admin({ exit }: { exit: () => void }) {
@@ -19,6 +20,7 @@ export default function Admin({ exit }: { exit: () => void }) {
     <Panel
       exit={exit}
       logout={async () => {
+        await disablePush().catch(() => {});
         await api.logout();
         setAdmin(false);
         exit();
@@ -74,6 +76,7 @@ function Login({ exit, onOk, mode }: { exit: () => void; onOk: () => void; mode:
 const NAV: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'agenda', label: 'Agenda', icon: 'calendar-month' },
   { id: 'clientes', label: 'Clientes', icon: 'account-group' },
+  { id: 'servicios', label: 'Servicios', icon: 'content-cut' },
   { id: 'promos', label: 'Promos', icon: 'tag-heart' },
   { id: 'ajustes', label: 'Ajustes', icon: 'cog' },
 ];
@@ -92,17 +95,53 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
   const [draft, setDraft] = useState<Config>(config);
   const n = config.stampsNeeded;
 
-  const reload = useCallback(async () => {
+  const [client, setClient] = useState<string | null>(null); // teléfono del cliente abierto
+  const [news, setNews] = useState<Appointment | null>(null); // última cita que acaba de entrar
+  const known = useRef<Set<string> | null>(null);
+  const [push, setPush] = useState<'no' | 'off' | 'on'>('no');
+
+  const reload = useCallback(async (silent = false) => {
     try {
-      setAll(await api.adminAll());
-      setBlocks(await api.blockedFrom(toDateStr(new Date())));
+      const list = await api.adminAll();
+      const blocked = await api.blockedFrom(toDateStr(new Date()));
+      const seen = known.current;
+      if (seen) {
+        const fresh = list.filter((a) => !seen.has(a.id) && a.status === 'pending' && a.hour !== null);
+        if (fresh.length) setNews(fresh[fresh.length - 1]);
+      }
+      known.current = new Set(list.map((a) => a.id));
+      setAll(list);
+      setBlocks(blocked);
     } catch {
-      Alert.alert('Sin conexión', 'No se pudieron cargar las citas.');
+      if (!silent) Alert.alert('Sin conexión', 'No se pudieron cargar las citas.');
     }
   }, [api]);
+
+  // Se actualiza sola: cada 10 segundos y al volver a la app.
   useEffect(() => {
     reload();
+    const timer = setInterval(() => reload(true), 10000);
+    const wake = AppState.addEventListener('change', (state) => state === 'active' && reload(true));
+    return () => {
+      clearInterval(timer);
+      wake.remove();
+    };
   }, [reload]);
+
+  useEffect(() => {
+    if (pushSupported()) hasPush().then((on) => setPush(on ? 'on' : 'off')).catch(() => setPush('off'));
+  }, []);
+
+  const activatePush = async () => {
+    try {
+      if ((await enablePush()) === 'ok') {
+        setPush('on');
+        Alert.alert('Listo 🔔', 'Este celular recibirá un aviso cuando alguien agende.');
+      } else Alert.alert('Falta el permiso', 'Activa las notificaciones de esta página en los ajustes del celular.');
+    } catch {
+      Alert.alert('No se pudo activar', 'Revisa tu internet e intenta de nuevo.');
+    }
+  };
 
   const act = async (fn: () => Promise<void>) => {
     try {
@@ -162,13 +201,12 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
   const clients = useMemo(() => {
     const m = new Map<string, { phone: string; name: string; visits: number; last: string; upcoming: number }>();
     for (const a of all) {
-      if (a.status === 'cancelled') continue;
       const c = m.get(a.phone) || { phone: a.phone, name: a.name, visits: 0, last: '', upcoming: 0 };
       c.name = a.name;
       if (a.status === 'done') {
         c.visits++;
         if (a.date > c.last) c.last = a.date;
-      } else c.upcoming++;
+      } else if (a.status === 'pending') c.upcoming++;
       m.set(a.phone, c);
     }
     const q = search.trim().toLowerCase();
@@ -185,8 +223,47 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
       { text: 'Sí, cancelar', style: 'destructive', onPress: () => act(() => api.setStatus(a.id, 'cancelled')) },
     ]);
 
+  const overdue = all.filter((a) => a.status === 'pending' && a.hour !== null && a.date < today);
+  const selected = client ? clients.find((c) => c.phone === client) ?? null : null;
+  const history = selected ? all.filter((a) => a.phone === selected.phone && a.hour !== null).reverse() : [];
+
+  const stamp = (name: string, phone: string, free: boolean) =>
+    Alert.alert(free ? 'Usar corte gratis' : 'Poner sello', `${name}: se registra un corte hoy.`, [
+      { text: 'No' },
+      { text: 'Sí', onPress: () => act(() => api.addStamp(name, phone)) },
+    ]);
+  const removeClient = (name: string, phone: string) =>
+    Alert.alert('¿Eliminar cliente?', `Se borran todas las citas y sellos de ${name}. No se puede deshacer.`, [
+      { text: 'No' },
+      {
+        text: 'Sí, eliminar',
+        style: 'destructive',
+        onPress: () => {
+          setClient(null);
+          act(() => api.deleteClient(phone));
+        },
+      },
+    ]);
+  const card = (a: Appointment, when?: string) => {
+    const sv = config.services.find((x) => x.id === a.serviceId);
+    return (
+      <ApptCard
+        key={a.id}
+        a={a}
+        when={when}
+        service={sv?.name ?? 'Servicio'}
+        price={sv?.price ?? 0}
+        image={sv ? serviceImage(sv) : undefined}
+        next={a.id === nextId}
+        onDone={() => act(() => api.setStatus(a.id, 'done'))}
+        onCancel={() => confirmCancel(a)}
+        onWhats={() => Linking.openURL(waLink(a.phone, `👋 Hola ${a.name}, te recordamos tu cita en ${config.shopName} 💈\n📅 ${prettyDate(a.date)}\n⏰ ${formatHour(a.hour ?? 0)}\n✂️ ¡Te esperamos!`))}
+      />
+    );
+  };
+
   const subtitle =
-    tab === 'agenda' ? prettyDate(date) + (date === today ? ' · Hoy' : '') : tab === 'clientes' ? `${clients.length} cliente(s)` : tab === 'promos' ? 'Ofertas para tus clientes' : 'Negocio, servicios y precios';
+    tab === 'agenda' ? prettyDate(date) + (date === today ? ' · Hoy' : '') : tab === 'clientes' ? `${clients.length} cliente(s)` : tab === 'promos' ? 'Ofertas para tus clientes' : tab === 'servicios' ? 'Lo que ofreces y sus precios' : 'Tu negocio';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.cream }}>
@@ -218,6 +295,29 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         {tab === 'agenda' && (
           <FadeIn>
+            {news && (
+              <Pressable
+                onPress={() => {
+                  setDate(news.date);
+                  setNews(null);
+                }}
+                style={s.news}
+              >
+                <MaterialCommunityIcons name="bell-ring" size={22} color="#fff" />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={{ color: '#fff', fontWeight: '900' }}>¡Nueva cita!</Text>
+                  <Text style={{ color: '#fff' }}>{news.name} · {prettyDate(news.date)} · {formatHour(news.hour ?? 0)}</Text>
+                </View>
+                <Text style={{ color: '#fff', fontWeight: '800' }}>Ver</Text>
+              </Pressable>
+            )}
+            {push === 'off' && (
+              <Pressable onPress={activatePush} style={s.pushBox}>
+                <MaterialCommunityIcons name="bell-plus" size={22} color={colors.copperDark} />
+                <Text style={{ flex: 1, marginLeft: 10, fontWeight: '800', color: colors.navy }}>Activar avisos de citas en este celular</Text>
+                <MaterialCommunityIcons name="chevron-right" size={22} color={colors.muted} />
+              </Pressable>
+            )}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }}>
               {nextDays(14).map((d, i) => {
                 const ds = toDateStr(d);
@@ -316,25 +416,20 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
                   </Pressable>
                 ) : null;
               }
-              const sv = config.services.find((x) => x.id === a.serviceId);
-              return (
-                <ApptCard
-                  key={a.id}
-                  a={a}
-                  service={sv?.name ?? 'Servicio'}
-                  price={sv?.price ?? 0}
-                  image={sv ? serviceImage(sv) : undefined}
-                  next={a.id === nextId}
-                  onDone={() => act(() => api.setStatus(a.id, 'done'))}
-                  onCancel={() => confirmCancel(a)}
-                  onWhats={() => Linking.openURL(waLink(a.phone, `Hola ${a.name}, te recordamos tu cita en ${config.shopName} el ${prettyDate(a.date)} a las ${formatHour(h)}. ¡Te esperamos!`))}
-                />
-              );
+              return card(a);
             })}
+
+            {overdue.length > 0 && (
+              <View style={{ marginTop: 16 }}>
+                <Text style={{ fontSize: 18, fontWeight: '900', color: colors.danger, marginBottom: 4 }}>Citas pasadas sin atender</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 12 }}>Márcalas como completadas o cancélalas con la X.</Text>
+                {overdue.map((a) => card(a, prettyDate(a.date)))}
+              </View>
+            )}
           </FadeIn>
         )}
 
-        {tab === 'clientes' && (
+        {tab === 'clientes' && !selected && (
           <FadeIn>
             <View style={{ flexDirection: 'row', marginBottom: 12 }}>
               <Mini value={String(clients.length)} label="Clientes" icon="account-group" />
@@ -342,69 +437,83 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
             </View>
             <Field label="Buscar cliente" value={search} onChangeText={setSearch} placeholder="Nombre o WhatsApp" />
             {clients.length === 0 && <Text style={{ color: colors.muted }}>Aún no hay clientes.</Text>}
-            {(search.trim() || showAll ? clients : clients.slice(0, 5)).map((c) => {
-              const { inCycle, free } = stampInfo(c.visits, n);
-              const initials = c.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
-              return (
-                <View key={c.phone} style={s.client}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View style={s.avatar}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{initials || '?'}</Text></View>
-                    <View style={{ flex: 1, marginLeft: 12 }}>
-                      <Text style={{ fontSize: 17, fontWeight: '800', color: colors.navy }}>{c.name}</Text>
-                      <Text style={{ color: colors.muted }}>+{c.phone}</Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 20, fontWeight: '900', color: colors.copperDark }}>{c.visits}</Text>
-                      <Text style={{ color: colors.muted, fontSize: 11 }}>cortes</Text>
-                    </View>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-                    {Array.from({ length: n + 1 }, (_, i) => {
-                      const gift = i === n;
-                      const on = i < inCycle || (gift && free);
-                      return (
-                        <View key={i} style={{ width: 22, height: 22, borderRadius: 11, marginRight: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.copper, backgroundColor: on ? colors.copper : 'transparent' }}>
-                          <MaterialCommunityIcons name={gift ? 'gift' : 'check'} size={12} color={on ? '#fff' : colors.copper} />
-                        </View>
-                      );
-                    })}
-                    <Text style={{ marginLeft: 6, fontWeight: '800', color: free ? colors.success : colors.muted, fontSize: 12, flex: 1 }}>
-                      {free ? '¡Le toca GRATIS!' : `${inCycle}/${n} sellos`}
-                    </Text>
-                  </View>
-                  {c.last ? <Text style={{ color: colors.muted, fontSize: 12, marginTop: 6 }}>Último corte: {prettyDate(c.last)}{c.upcoming ? ` · ${c.upcoming} cita(s) pendiente(s)` : ''}</Text> : null}
-
-                  <View style={{ flexDirection: 'row', marginTop: 12 }}>
-                    <Pressable
-                      style={[s.act, { backgroundColor: free ? colors.success : colors.navy, flex: 1.4 }]}
-                      onPress={() =>
-                        Alert.alert(free ? 'Usar corte gratis' : 'Poner sello', `${c.name}: se registra un corte hoy.`, [
-                          { text: 'No' },
-                          { text: 'Sí', onPress: () => act(() => api.addStamp(c.name, c.phone)) },
-                        ])
-                      }
-                    >
-                      <MaterialCommunityIcons name={free ? 'gift' : 'stamper'} size={18} color="#fff" />
-                      <Text style={s.actText}>{free ? 'Usar gratis' : 'Poner sello'}</Text>
-                    </Pressable>
-                    <Pressable style={[s.act, s.actOutline]} onPress={() => Linking.openURL(waLink(c.phone, `Hola ${c.name}, te escribe ${config.shopName}.`))}>
-                      <MaterialCommunityIcons name="whatsapp" size={20} color={colors.success} />
-                    </Pressable>
-                    {config.promos[0] && (
-                      <Pressable style={[s.act, s.actOutline]} onPress={() => Linking.openURL(waLink(c.phone, `Hola ${c.name}! ${config.shopName}: ${config.promos[0].title}. ${config.promos[0].desc}`))}>
-                        <MaterialCommunityIcons name="tag-heart" size={20} color={colors.copperDark} />
-                      </Pressable>
-                    )}
-                  </View>
-                </View>
-              );
-            })}
+            {(search.trim() || showAll ? clients : clients.slice(0, 5)).map((c) => (
+              <Pressable key={c.phone} onPress={() => setClient(c.phone)} style={s.row}>
+                <View style={s.avatar}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{initials(c.name)}</Text></View>
+                <Text style={{ flex: 1, marginLeft: 12, fontSize: 17, fontWeight: '800', color: colors.navy }} numberOfLines={1}>{c.name}</Text>
+                <MaterialCommunityIcons name="chevron-right" size={24} color={colors.muted} />
+              </Pressable>
+            ))}
             {!search.trim() && clients.length > 5 && (
               <Button label={showAll ? 'Ver menos' : `Ver más (${clients.length - 5})`} kind="ghost" onPress={() => setShowAll(!showAll)} />
             )}
           </FadeIn>
         )}
+
+        {tab === 'clientes' && selected && (() => {
+          const c = selected;
+          const { inCycle, free } = stampInfo(c.visits, n);
+          return (
+            <FadeIn>
+              <Pressable onPress={() => setClient(null)} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                <MaterialCommunityIcons name="chevron-left" size={24} color={colors.navy} />
+                <Text style={{ color: colors.navy, fontWeight: '800' }}>Todos los clientes</Text>
+              </Pressable>
+
+              <View style={s.client}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={s.avatar}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 16 }}>{initials(c.name)}</Text></View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={{ fontSize: 18, fontWeight: '900', color: colors.navy }}>{c.name}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 15 }} selectable>{showPhone(c.phone)}</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ fontSize: 20, fontWeight: '900', color: colors.copperDark }}>{c.visits}</Text>
+                    <Text style={{ color: colors.muted, fontSize: 11 }}>cortes</Text>
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+                  {Array.from({ length: n + 1 }, (_, i) => {
+                    const gift = i === n;
+                    const on = i < inCycle || (gift && free);
+                    return (
+                      <View key={i} style={{ width: 22, height: 22, borderRadius: 11, marginRight: 6, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.copper, backgroundColor: on ? colors.copper : 'transparent' }}>
+                        <MaterialCommunityIcons name={gift ? 'gift' : 'check'} size={12} color={on ? '#fff' : colors.copper} />
+                      </View>
+                    );
+                  })}
+                  <Text style={{ marginLeft: 6, fontWeight: '800', color: free ? colors.success : colors.muted, fontSize: 12 }}>
+                    {free ? '¡Le toca GRATIS!' : `${inCycle}/${n} sellos`}
+                  </Text>
+                </View>
+              </View>
+
+              <Button label={free ? '🎁 Usar corte gratis' : 'Poner sello'} onPress={() => stamp(c.name, c.phone, free)} style={{ marginBottom: 10 }} />
+              <Button label="Escribir por WhatsApp" kind="success" onPress={() => Linking.openURL(waLink(c.phone, `👋 Hola ${c.name}, te escribe ${config.shopName} 💈✂️`))} style={{ marginBottom: 10 }} />
+              {config.promos[0] && (
+                <Button label="Enviar promo" kind="ghost" onPress={() => Linking.openURL(waLink(c.phone, `👋 Hola ${c.name}! 🔥 ${config.shopName} tiene promo: ${config.promos[0].title} 💈\n${config.promos[0].desc}`))} style={{ marginBottom: 16 }} />
+              )}
+
+              <Text style={{ fontWeight: '900', color: colors.navy, fontSize: 16, marginBottom: 8 }}>Sus citas</Text>
+              {history.length === 0 && <Text style={{ color: colors.muted }}>Sin citas agendadas.</Text>}
+              {history.map((a) => (
+                <View key={a.id} style={s.row}>
+                  <Text style={{ flex: 1, color: colors.ink, fontWeight: '600' }}>{prettyDate(a.date)} · {formatHour(a.hour ?? 0)}</Text>
+                  <Text style={{ fontWeight: '800', fontSize: 12, color: a.status === 'done' ? colors.success : a.status === 'cancelled' ? colors.danger : colors.copperDark }}>
+                    {a.status === 'done' ? 'Atendida' : a.status === 'cancelled' ? 'Cancelada' : 'Pendiente'}
+                  </Text>
+                  {a.status === 'pending' && (
+                    <Pressable onPress={() => confirmCancel(a)} hitSlop={10} style={{ marginLeft: 12 }}>
+                      <MaterialCommunityIcons name="close-circle" size={22} color={colors.danger} />
+                    </Pressable>
+                  )}
+                </View>
+              ))}
+
+              <Button label="Eliminar cliente" kind="danger" onPress={() => removeClient(c.name, c.phone)} style={{ marginTop: 16 }} />
+            </FadeIn>
+          );
+        })()}
 
         {tab === 'promos' && (
           <FadeIn>
@@ -424,15 +533,8 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
           </FadeIn>
         )}
 
-        {tab === 'ajustes' && (
+        {tab === 'servicios' && (
           <FadeIn>
-            <Card>
-              <Field label="Nombre del negocio" value={draft.shopName} onChangeText={(v) => setDraft({ ...draft, shopName: v })} />
-              <Field label="Eslogan" value={draft.tagline} onChangeText={(v) => setDraft({ ...draft, tagline: v })} />
-              <Field label="WhatsApp del negocio (con 57)" value={draft.whatsapp} onChangeText={(v) => setDraft({ ...draft, whatsapp: v })} keyboardType="phone-pad" />
-              <Field label="Cortes pagados para que el siguiente sea gratis" value={String(draft.stampsNeeded)} onChangeText={(v) => setDraft({ ...draft, stampsNeeded: Math.max(1, Number(v) || 1) })} keyboardType="number-pad" />
-            </Card>
-            <Text style={{ fontWeight: '900', color: colors.navy, marginBottom: 8, fontSize: 16 }}>Servicios y precios</Text>
             {draft.services.map((sv, i) => (
               <Card key={sv.id}>
                 <Field label="Servicio" value={sv.name} onChangeText={(v) => setDraft({ ...draft, services: draft.services.map((x, j) => (j === i ? { ...x, name: v } : x)) })} />
@@ -444,14 +546,33 @@ function Panel({ exit, logout }: { exit: () => void; logout: () => void }) {
             <Button label="Guardar cambios" onPress={save} />
           </FadeIn>
         )}
+
+        {tab === 'ajustes' && (
+          <FadeIn>
+            <Card>
+              <Field label="Nombre del negocio" value={draft.shopName} onChangeText={(v) => setDraft({ ...draft, shopName: v })} />
+              <Field label="Cortes pagados para que el siguiente sea gratis" value={String(draft.stampsNeeded)} onChangeText={(v) => setDraft({ ...draft, stampsNeeded: Math.max(1, Number(v) || 1) })} keyboardType="number-pad" />
+            </Card>
+            <Button label="Guardar cambios" onPress={save} />
+          </FadeIn>
+        )}
       </ScrollView>
 
-      <NavBar items={NAV} active={tab} onChange={setTab} />
+      <NavBar
+        items={NAV}
+        active={tab}
+        onChange={(next) => {
+          setClient(null);
+          setTab(next);
+        }}
+      />
     </View>
   );
 }
 
 /* ───────────── Piezas ───────────── */
+
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '?';
 
 function Kpi({ icon, value, label, accent, small }: { icon: IconName; value: string; label: string; accent?: boolean; small?: boolean }) {
   return (
@@ -475,8 +596,8 @@ function Mini({ value, label, icon, accent }: { value: string; label: string; ic
   );
 }
 
-function ApptCard({ a, service, price, image, next, onDone, onCancel, onWhats }: {
-  a: Appointment; service: string; price: number; image?: ImageSourcePropType; next: boolean; onDone: () => void; onCancel: () => void; onWhats: () => void;
+function ApptCard({ a, when, service, price, image, next, onDone, onCancel, onWhats }: {
+  a: Appointment; when?: string; service: string; price: number; image?: ImageSourcePropType; next: boolean; onDone: () => void; onCancel: () => void; onWhats: () => void;
 }) {
   const h = a.hour ?? 0;
   const done = a.status === 'done';
@@ -497,6 +618,7 @@ function ApptCard({ a, service, price, image, next, onDone, onCancel, onWhats }:
           <Text style={{ color: '#fff', fontWeight: '900', fontSize: 10, letterSpacing: 1.5 }}>SIGUIENTE</Text>
         </View>
       )}
+      {when ? <Text style={{ color: colors.danger, fontWeight: '900', marginBottom: 8 }}>{when}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={[s.timeBox, done && { backgroundColor: colors.success }]}>
           <Text style={s.timeBig}>{clock}</Text>
@@ -505,7 +627,7 @@ function ApptCard({ a, service, price, image, next, onDone, onCancel, onWhats }:
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={{ fontSize: 18, fontWeight: '900', color: colors.navy }} numberOfLines={1}>{a.name}</Text>
           <Text style={{ color: colors.ink, fontWeight: '600', marginTop: 1 }} numberOfLines={1}>{service} · {money(price)}</Text>
-          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>+{a.phone}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>{showPhone(a.phone)}</Text>
         </View>
         {image ? <Image source={image} style={s.thumb} /> : null}
       </View>
@@ -575,8 +697,7 @@ const s = StyleSheet.create({
   mini: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.md, padding: 14, marginRight: 10, ...shadow },
   client: { backgroundColor: colors.paper, borderRadius: radius.md, padding: 14, marginBottom: 12, ...shadow },
   avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.petrol, alignItems: 'center', justifyContent: 'center' },
-  nav: { flexDirection: 'row', backgroundColor: colors.paper, borderTopWidth: 1, borderTopColor: colors.sand, paddingTop: 6, paddingBottom: 18 },
-  navItem: { flex: 1, alignItems: 'center' },
-  navIcon: { width: 46, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  navLabel: { fontSize: 11, color: colors.muted, fontWeight: '700', marginTop: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.md, padding: 12, marginBottom: 8, ...shadow },
+  news: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.success, borderRadius: radius.md, padding: 14, marginBottom: 12 },
+  pushBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.copper, padding: 14, marginBottom: 12 },
 });
